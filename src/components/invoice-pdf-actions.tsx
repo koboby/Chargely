@@ -22,6 +22,7 @@ type PdfInvoice = {
   notes?: string | null;
   bank?: { bank_name?: string; account_name?: string; account_number?: string; payment_instructions?: string; paypal_email?: string } | null;
   template?: string;
+  signature?: { signerName: string; signatureData: string; signedAt: string } | null;
 };
 
 const palettes: Record<string, { accent: string; pale: string; layout: string }> = {
@@ -49,7 +50,8 @@ function makePdf(invoice: PdfInvoice) {
   const muted: [number, number, number] = [104, 119, 110];
   const line: [number, number, number] = [225, 232, 227];
   const pale = rgb(palette.pale);
-  const money = (value: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: invoice.currency, maximumFractionDigits: 2 }).format(Number(value || 0));
+  // jsPDF built-in Helvetica fonts do not contain the Naira glyph. Print the ISO currency code so PDFs never show a broken symbol.
+  const money = (value: number) => `${invoice.currency} ${new Intl.NumberFormat("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(value || 0))}`;
   const text = (value: unknown) => String(value ?? "").trim();
   let y = 18;
 
@@ -170,6 +172,22 @@ function makePdf(invoice: PdfInvoice) {
     pdf.setFont("helvetica", "normal"); pdf.setFontSize(8.5); pdf.setTextColor(...muted);
     const noteLines = pdf.splitTextToSize(text(invoice.notes), tableW);
     pdf.text(noteLines, left, y); y += noteLines.length * 4.2;
+  }
+  if (invoice.signature?.signatureData) {
+    if (y > 245) { pdf.addPage(); y = 20; }
+    pdf.setDrawColor(...line); pdf.line(left, y, right, y); y += 8;
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); pdf.setTextColor(...ink);
+    pdf.text("CUSTOMER SIGNATURE", left, y); y += 5;
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.setTextColor(...muted);
+    pdf.text(`Signed by: ${text(invoice.signature.signerName)}`, left, y); y += 4;
+    pdf.text(`Date signed: ${text(invoice.signature.signedAt)}`, left, y); y += 3;
+    if (/^data:image\/(png|jpeg);base64,/i.test(invoice.signature.signatureData)) {
+      try {
+        const format = invoice.signature.signatureData.startsWith("data:image/jpeg") ? "JPEG" : "PNG";
+        pdf.addImage(invoice.signature.signatureData, format, left, y + 1, 62, 20, undefined, "FAST");
+        y += 24;
+      } catch { /* Keep the signer and timestamp even if an uploaded signature image cannot be embedded. */ }
+    }
   }
   const pageCount = pdf.getNumberOfPages();
   for (let page = 1; page <= pageCount; page++) {

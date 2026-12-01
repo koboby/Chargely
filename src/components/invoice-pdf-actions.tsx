@@ -7,6 +7,7 @@ import { jsPDF } from "jspdf";
 type PdfInvoice = {
   number: string;
   type?: string;
+  status?: string;
   currency: string;
   issueDate: string;
   dueDate?: string | null;
@@ -100,7 +101,7 @@ function makePdf(invoice: PdfInvoice) {
   pdf.text("Due: " + (text(invoice.dueDate) || "Not specified"), 108, y + 14);
   const paidAmount = Number(invoice.paid || 0);
   const outstanding = invoice.balance !== undefined ? Number(invoice.balance) : Math.max(0, Number(invoice.total || 0) - paidAmount);
-  const paymentStatus = outstanding <= 0 ? "PAID" : paidAmount > 0 ? "PARTIALLY PAID" : "UNPAID";
+  const paymentStatus = invoice.status === "paid" || outstanding <= 0 ? "PAID" : paidAmount > 0 || invoice.status === "partially_paid" ? "PARTIALLY PAID" : invoice.status === "overdue" ? "OVERDUE" : "UNPAID";
   pdf.setFont("helvetica", "bold"); pdf.setFontSize(8); pdf.setTextColor(...rgb(accent));
   pdf.text("Payment status: " + paymentStatus, 108, y + 21);
   y += 39;

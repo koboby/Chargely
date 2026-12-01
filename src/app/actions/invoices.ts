@@ -9,8 +9,8 @@ function lagosToday() {
 }
 function validateInvoiceDates(issueDate: string, dueDate: string) {
  const today = lagosToday();
- if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(issueDate) || issueDate > today) return "Issue date cannot be in the future";
- if (dueDate && (!/^\\d{4}-\\d{2}-\\d{2}$/.test(dueDate) || dueDate < issueDate)) return "Due date cannot be earlier than the issue date";
+ if (!/^\d{4}-\d{2}-\d{2}$/.test(issueDate) || issueDate > today) return "Issue date cannot be in the future";
+ if (dueDate && (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || dueDate < issueDate)) return "Due date cannot be earlier than the issue date";
  return null;
 }
 export async function createInvoice(formData:FormData){

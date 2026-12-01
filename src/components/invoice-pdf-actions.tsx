@@ -98,6 +98,11 @@ function makePdf(invoice: PdfInvoice) {
   pdf.setTextColor(...ink); pdf.setFontSize(8.5);
   pdf.text("Issued: " + text(invoice.issueDate), 108, y + 7);
   pdf.text("Due: " + (text(invoice.dueDate) || "Not specified"), 108, y + 14);
+  const paidAmount = Number(invoice.paid || 0);
+  const outstanding = invoice.balance !== undefined ? Number(invoice.balance) : Math.max(0, Number(invoice.total || 0) - paidAmount);
+  const paymentStatus = outstanding <= 0 ? "PAID" : paidAmount > 0 ? "PARTIALLY PAID" : "UNPAID";
+  pdf.setFont("helvetica", "bold"); pdf.setFontSize(8); pdf.setTextColor(...rgb(accent));
+  pdf.text("Payment status: " + paymentStatus, 108, y + 21);
   y += 39;
 
   const tableX = left;
@@ -154,17 +159,29 @@ function makePdf(invoice: PdfInvoice) {
   if (invoice.bank && Object.values(invoice.bank).some(Boolean)) {
     if (y > 250) { pdf.addPage(); y = 20; }
     pdf.setDrawColor(...line); pdf.line(left, y, right, y); y += 8;
-    pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); pdf.setTextColor(...ink); pdf.text("PAYMENT INFORMATION", left, y); y += 6;
-    pdf.setFont("helvetica", "normal"); pdf.setFontSize(8.5); pdf.setTextColor(...muted);
-    const bankLines = [
-      invoice.bank.bank_name ? "Bank: " + invoice.bank.bank_name : "",
-      invoice.bank.account_name ? "Account name: " + invoice.bank.account_name : "",
-      invoice.bank.account_number ? "Account number: " + invoice.bank.account_number : "",
-      invoice.bank.paypal_email ? "PayPal: " + invoice.bank.paypal_email : "",
-      invoice.bank.payment_instructions || "",
-    ].filter(Boolean);
-    const wrapped = pdf.splitTextToSize(bankLines.join("   •   "), tableW);
-    pdf.text(wrapped, left, y); y += wrapped.length * 4.2 + 4;
+    pdf.setFillColor(...pale); pdf.roundedRect(left, y - 3, tableW, 35, 2, 2, "F");
+    pdf.setFont("helvetica", "bold"); pdf.setFontSize(9); pdf.setTextColor(...ink); pdf.text("PAYMENT INFORMATION", left + 4, y + 4);
+    pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.setTextColor(...muted);
+    const paymentDetails = [
+      invoice.bank.bank_name ? ["Bank", invoice.bank.bank_name] : null,
+      invoice.bank.account_name ? ["Account name", invoice.bank.account_name] : null,
+      invoice.bank.account_number ? ["Account number", invoice.bank.account_number] : null,
+      invoice.bank.paypal_email ? ["PayPal", invoice.bank.paypal_email] : null,
+    ].filter((entry): entry is [string, string] => Boolean(entry));
+    paymentDetails.forEach(([label, value], index) => {
+      const column = index % 2;
+      const row = Math.floor(index / 2);
+      const x = left + 4 + column * (tableW / 2);
+      const yy = y + 11 + row * 6;
+      pdf.setFont("helvetica", "bold"); pdf.text(label + ":", x, yy);
+      pdf.setFont("helvetica", "normal"); pdf.text(value, x + 24, yy, { maxWidth: tableW / 2 - 31 });
+    });
+    y += 37;
+    if (invoice.bank.payment_instructions) {
+      pdf.setFont("helvetica", "normal"); pdf.setFontSize(8); pdf.setTextColor(...muted);
+      const instructions = pdf.splitTextToSize(invoice.bank.payment_instructions, tableW);
+      pdf.text(instructions, left, y); y += instructions.length * 4 + 3;
+    }
   }
   if (invoice.notes) {
     if (y > 265) { pdf.addPage(); y = 20; }
